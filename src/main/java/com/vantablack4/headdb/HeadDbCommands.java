@@ -7,6 +7,7 @@ import java.time.Instant;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.concurrent.CompletionException;
@@ -59,17 +60,17 @@ public final class HeadDbCommands {
     private static final String AMOUNT_ARGUMENT = "amount";
     private static final String REASON_ARGUMENT = "reason";
     private static final int MAX_GIVE_AMOUNT = 64;
+    /** mod-admin-tools' head catalogue page, a tab of the admin panel. */
+    private static final String PAGE_LITERAL = "akafa";
 
     private final HeadDbConfig config;
     private final HeadDbDatabaseService databaseService;
     private final FabricHeadItemFactory itemFactory;
-    private final HeadDbGuiService guiService;
 
     public HeadDbCommands(HeadDbConfig config, HeadDbDatabaseService databaseService, FabricHeadItemFactory itemFactory) {
         this.config = config;
         this.databaseService = databaseService;
         this.itemFactory = itemFactory;
-        this.guiService = new HeadDbGuiService(databaseService, itemFactory, this::canReceiveHead, this::giveGuiHead);
     }
 
     public void register() {
@@ -141,7 +142,7 @@ public final class HeadDbCommands {
 
     private LiteralArgumentBuilder<CommandSourceStack> root(String name) {
         return Commands.literal(name)
-            .executes(this::openDefaultGui)
+            .executes(this::openCatalog)
             .then(Commands.literal("help")
                 .executes(this::sendHelp))
             .then(Commands.literal("status")
@@ -149,11 +150,11 @@ public final class HeadDbCommands {
                 .executes(context -> status(context, true)))
             .then(Commands.literal("search")
                 .then(Commands.argument(QUERY_ARGUMENT, StringArgumentType.greedyString())
-                    .executes(this::openSearchGui)))
+                    .executes(this::openCatalogSearch)))
             .then(Commands.literal("gui")
-                .executes(this::openDefaultGui)
+                .executes(this::openCatalog)
                 .then(Commands.argument(QUERY_ARGUMENT, StringArgumentType.greedyString())
-                    .executes(this::openSearchGui)))
+                    .executes(this::openCatalogSearch)))
             .then(Commands.literal("info")
                 .then(Commands.argument(ID_ARGUMENT, StringArgumentType.word())
                     .suggests(this::suggestHeadIds)
@@ -189,20 +190,22 @@ public final class HeadDbCommands {
                 .executes(context -> verify(context, true)));
     }
 
-    private int openDefaultGui(CommandContext<CommandSourceStack> context) {
-        ServerPlayer player = context.getSource().getPlayer();
-        if (player == null) {
-            return sendHelp(context);
-        }
-        return guiService.openDefault(player);
+    private int openCatalog(CommandContext<CommandSourceStack> context) {
+        return openPage(context.getSource(), "") ? 1 : sendHelp(context);
     }
 
-    private int openSearchGui(CommandContext<CommandSourceStack> context) {
-        ServerPlayer player = context.getSource().getPlayer();
-        if (player == null) {
-            return sendSearch(context);
+    private int openCatalogSearch(CommandContext<CommandSourceStack> context) {
+        return openPage(context.getSource(), getString(context, QUERY_ARGUMENT)) ? 1 : sendSearch(context);
+    }
+
+    /** Runs the page's own command, with its own permission check; false for the console and where the page is not offered. */
+    private static boolean openPage(CommandSourceStack source, String query) {
+        var page = source.getServer().getCommands().getDispatcher().getRoot().getChild(PAGE_LITERAL);
+        if (source.getPlayer() == null || page == null || !page.canUse(source)) {
+            return false;
         }
-        return guiService.openSearch(player, getString(context, QUERY_ARGUMENT));
+        source.getServer().getCommands().performPrefixedCommand(source, (PAGE_LITERAL + " " + query).trim());
+        return true;
     }
 
     private int sendHelp(CommandContext<CommandSourceStack> context) {
@@ -504,25 +507,36 @@ public final class HeadDbCommands {
         return sendStatus(context);
     }
 
-    private boolean canReceiveHead(ServerPlayer player) {
+    private static boolean mayGive(ServerPlayer player) {
         return PermissionPredicates.<ServerPlayer>require(GIVE_REMOTE_PERMISSION, false).test(player);
     }
 
-    private void giveGuiHead(ServerPlayer player, Head head) {
-        CommandSourceStack source = player.createCommandSourceStack();
-        if (!canReceiveHead(player)) {
-            player.sendSystemMessage(error("Head grant permission required."));
-            return;
+    /** Puts {@code amount} of the head into {@code player}'s own inventory, as {@link HeadCatalog#give} answers it. */
+    Map<String, Object> giveSelf(ServerPlayer player, String id, int amount) {
+        if (!mayGive(player)) {
+            return refused("Kafa almak için yetkin yok.");
         }
-        PinnedTarget pinnedTarget = pinTarget(source, player);
-        if (pinnedTarget == null) return;
-        ServerPlayer current = resolvePinned(player.level().getServer(), pinnedTarget);
-        if (current == null) {
-            source.sendFailure(Component.literal("Your character session changed before the head could be delivered."));
-            return;
+        if (amount < 1 || amount > MAX_GIVE_AMOUNT) {
+            return refused("Adet 1 ile " + MAX_GIVE_AMOUNT + " arasında olmalı.");
         }
-        giveStack(current, itemFactory.remoteHead(head, 1));
-        current.sendSystemMessage(success("Received " + head.name() + "."));
+        Optional<Head> head;
+        try {
+            head = databaseService.database().findById(HeadIdParser.remote(id));
+        } catch (IllegalArgumentException wrong) {
+            head = Optional.empty();
+        }
+        if (head.isEmpty()) {
+            return refused("Bu kafa katalogda yok.");
+        }
+        if (VantablackCharacterServices.activeSession(player.getUUID()).isEmpty()) {
+            return refused("Etkin bir karakterin yok.");
+        }
+        giveStack(player, itemFactory.remoteHead(head.get(), amount));
+        return Map.of("ok", true, "name", head.get().name());
+    }
+
+    private static Map<String, Object> refused(String message) {
+        return Map.of("ok", false, "message", message);
     }
 
     private static PinnedTarget pinTarget(CommandSourceStack source, ServerPlayer target) {
