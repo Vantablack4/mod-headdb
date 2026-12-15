@@ -20,6 +20,8 @@ public final class VantablackHeadDbMod implements ModInitializer {
         HeadDbConfig config = HeadDbConfig.load();
         HeadDbDatabaseService databaseService = HeadDbDatabaseService.create(config, LOGGER);
         databaseService.start();
-        new HeadDbCommands(config, databaseService, new FabricHeadItemFactory()).register();
+        HeadDbCommands commands = new HeadDbCommands(config, databaseService, new FabricHeadItemFactory());
+        commands.register();
+        HeadCatalog.use(databaseService.database(), commands);
     }
 }
