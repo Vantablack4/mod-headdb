@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "mod_headdb_gametest",
+  "version": "1.0.0",
+  "name": "Vantablack HeadDB GameTest",
+  "environment": "*",
+  "entrypoints": {
+    "fabric-gametest": [
+      "com.vantablack4.headdb.SavedHeadsGameTests",
+      "com.vantablack4.headdb.HeadDbCommandGameTests"
+    ]
+  },
+  "depends": {
+    "mod_headdb": "*"
+  }
+}

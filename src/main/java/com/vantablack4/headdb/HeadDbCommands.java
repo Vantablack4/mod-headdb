@@ -1,7 +1,7 @@
 package com.vantablack4.headdb;
 
-import static com.mojang.brigadier.arguments.IntegerArgumentType.getInteger;
-import static com.mojang.brigadier.arguments.StringArgumentType.getString;
+import static net.minecraft.commands.arguments.IntegerArgument.getInteger;
+import static net.minecraft.commands.arguments.StringArgument.getString;
 
 import java.time.Instant;
 import java.time.format.DateTimeFormatter;
@@ -13,7 +13,6 @@ import java.util.concurrent.CompletionException;
 import java.util.function.Predicate;
 
 import com.mojang.brigadier.CommandDispatcher;
-import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -35,10 +34,14 @@ import net.fabricmc.fabric.api.permission.v1.PermissionPredicates;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.commands.SharedSuggestionProvider;
+import net.minecraft.commands.arguments.IntegerArgument;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.SuggestionContext;
+import net.minecraft.commands.suggestions.SuggestionProviders;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Prediction;
 import net.minecraft.world.item.ItemStack;
 
 public final class HeadDbCommands {
@@ -84,34 +87,34 @@ public final class HeadDbCommands {
         dispatcher.register(Commands.literal(REFRESH_LITERAL)
             .requires(require(REFRESH_PERMISSION))
             .executes(context -> refresh(context, false))
-            .then(Commands.argument(REASON_ARGUMENT, StringArgumentType.greedyString())
+            .then(Commands.argument(REASON_ARGUMENT, StringArgument.greedyString())
                 .executes(context -> refresh(context, false))));
         dispatcher.register(Commands.literal(VERIFY_LITERAL)
             .requires(require(VERIFY_PERMISSION))
             .executes(context -> verify(context, false))
-            .then(Commands.argument(REASON_ARGUMENT, StringArgumentType.greedyString())
+            .then(Commands.argument(REASON_ARGUMENT, StringArgument.greedyString())
                 .executes(context -> verify(context, false))));
         dispatcher.register(Commands.literal(STATUS_LITERAL)
             .requires(require(STATUS_PERMISSION))
             .executes(context -> status(context, false))
-            .then(Commands.argument(REASON_ARGUMENT, StringArgumentType.greedyString())
+            .then(Commands.argument(REASON_ARGUMENT, StringArgument.greedyString())
                 .executes(context -> status(context, false))));
     }
 
     private LiteralArgumentBuilder<CommandSourceStack> canonicalRemoteGive() {
         return Commands.literal(GIVE_REMOTE_LITERAL)
             .requires(require(GIVE_REMOTE_PERMISSION))
-            .then(Commands.argument(ID_ARGUMENT, StringArgumentType.word())
-                .suggests(this::suggestHeadIds)
-                .then(Commands.argument(TARGET_ARGUMENT, StringArgumentType.string())
-                    .suggests(this::suggestTargetsIncludingSelf)
-                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+            .then(Commands.argument(ID_ARGUMENT, StringArgument.word())
+                .suggests(SuggestionProviders.serverOnly(this::suggestHeadIds))
+                .then(Commands.argument(TARGET_ARGUMENT, StringArgument.string())
+                    .suggests(SuggestionProviders.serverOnly(this::suggestTargetsIncludingSelf))
+                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                         .executes(context -> giveRemoteHeadToTarget(
                             context,
                             getInteger(context, AMOUNT_ARGUMENT),
                             false
                         ))
-                        .then(Commands.argument(REASON_ARGUMENT, StringArgumentType.greedyString())
+                        .then(Commands.argument(REASON_ARGUMENT, StringArgument.greedyString())
                             .executes(context -> giveRemoteHeadToTarget(
                                 context,
                                 getInteger(context, AMOUNT_ARGUMENT),
@@ -122,16 +125,16 @@ public final class HeadDbCommands {
     private LiteralArgumentBuilder<CommandSourceStack> canonicalPlayerGive() {
         return Commands.literal(GIVE_PLAYER_LITERAL)
             .requires(require(GIVE_PLAYER_PERMISSION))
-            .then(Commands.argument(PLAYER_ARGUMENT, StringArgumentType.word())
-                .then(Commands.argument(TARGET_ARGUMENT, StringArgumentType.string())
-                    .suggests(this::suggestTargetsIncludingSelf)
-                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+            .then(Commands.argument(PLAYER_ARGUMENT, StringArgument.word())
+                .then(Commands.argument(TARGET_ARGUMENT, StringArgument.string())
+                    .suggests(SuggestionProviders.serverOnly(this::suggestTargetsIncludingSelf))
+                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                         .executes(context -> givePlayerHeadToTarget(
                             context,
                             getInteger(context, AMOUNT_ARGUMENT),
                             false
                         ))
-                        .then(Commands.argument(REASON_ARGUMENT, StringArgumentType.greedyString())
+                        .then(Commands.argument(REASON_ARGUMENT, StringArgument.greedyString())
                             .executes(context -> givePlayerHeadToTarget(
                                 context,
                                 getInteger(context, AMOUNT_ARGUMENT),
@@ -148,38 +151,38 @@ public final class HeadDbCommands {
                 .requires(require(STATUS_PERMISSION))
                 .executes(context -> status(context, true)))
             .then(Commands.literal("search")
-                .then(Commands.argument(QUERY_ARGUMENT, StringArgumentType.greedyString())
+                .then(Commands.argument(QUERY_ARGUMENT, StringArgument.greedyString())
                     .executes(this::openSearchGui)))
             .then(Commands.literal("gui")
                 .executes(this::openDefaultGui)
-                .then(Commands.argument(QUERY_ARGUMENT, StringArgumentType.greedyString())
+                .then(Commands.argument(QUERY_ARGUMENT, StringArgument.greedyString())
                     .executes(this::openSearchGui)))
             .then(Commands.literal("info")
-                .then(Commands.argument(ID_ARGUMENT, StringArgumentType.word())
-                    .suggests(this::suggestHeadIds)
+                .then(Commands.argument(ID_ARGUMENT, StringArgument.word())
+                    .suggests(SuggestionProviders.serverOnly(this::suggestHeadIds))
                     .executes(this::sendInfo)))
             .then(Commands.literal("give")
                 .requires(require(GIVE_REMOTE_PERMISSION))
-                .then(Commands.argument(ID_ARGUMENT, StringArgumentType.word())
-                    .suggests(this::suggestHeadIds)
+                .then(Commands.argument(ID_ARGUMENT, StringArgument.word())
+                    .suggests(SuggestionProviders.serverOnly(this::suggestHeadIds))
                     .executes(context -> giveRemoteHead(context, context.getSource().getPlayerOrException(), 1, true))
-                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                         .executes(context -> giveRemoteHead(context, context.getSource().getPlayerOrException(), getInteger(context, AMOUNT_ARGUMENT), true)))
-                    .then(Commands.argument(TARGET_ARGUMENT, StringArgumentType.string())
-                        .suggests(this::suggestTargets)
+                    .then(Commands.argument(TARGET_ARGUMENT, StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly(this::suggestTargets))
                         .executes(context -> giveRemoteHeadToTarget(context, 1, true))
-                        .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+                        .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                             .executes(context -> giveRemoteHeadToTarget(context, getInteger(context, AMOUNT_ARGUMENT), true))))))
             .then(Commands.literal("player")
                 .requires(require(GIVE_PLAYER_PERMISSION))
-                .then(Commands.argument(PLAYER_ARGUMENT, StringArgumentType.word())
+                .then(Commands.argument(PLAYER_ARGUMENT, StringArgument.word())
                     .executes(context -> givePlayerHead(context, context.getSource().getPlayerOrException(), 1, true))
-                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+                    .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                         .executes(context -> givePlayerHead(context, context.getSource().getPlayerOrException(), getInteger(context, AMOUNT_ARGUMENT), true)))
-                    .then(Commands.argument(TARGET_ARGUMENT, StringArgumentType.string())
-                        .suggests(this::suggestTargets)
+                    .then(Commands.argument(TARGET_ARGUMENT, StringArgument.string())
+                        .suggests(SuggestionProviders.serverOnly(this::suggestTargets))
                         .executes(context -> givePlayerHeadToTarget(context, 1, true))
-                        .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgumentType.integer(1, MAX_GIVE_AMOUNT))
+                        .then(Commands.argument(AMOUNT_ARGUMENT, IntegerArgument.integer(1, MAX_GIVE_AMOUNT))
                             .executes(context -> givePlayerHeadToTarget(context, getInteger(context, AMOUNT_ARGUMENT), true))))))
             .then(Commands.literal("refresh")
                 .requires(require(REFRESH_PERMISSION))
@@ -373,7 +376,7 @@ public final class HeadDbCommands {
         ItemStack remaining = stack.copy();
         boolean inserted = target.getInventory().add(remaining);
         if (!inserted && !remaining.isEmpty()) {
-            target.drop(remaining, false);
+            target.drop(remaining, false, Prediction.SERVER_ONLY);
         }
         target.inventoryMenu.broadcastChanges();
     }
@@ -417,30 +420,35 @@ public final class HeadDbCommands {
         return Optional.of(matches.get(0));
     }
 
-    private java.util.concurrent.CompletableFuture<Suggestions> suggestTargets(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
-        List<String> names = new ArrayList<>();
-        for (ServerPlayer player : context.getSource().getServer().getPlayerList().getPlayers()) {
-            characterName(player)
-                .map(StringArgumentType::escapeIfRequired)
-                .ifPresent(name -> addUnique(names, name));
-        }
-        return SharedSuggestionProvider.suggest(names, builder);
-    }
-
-    private java.util.concurrent.CompletableFuture<Suggestions> suggestTargetsIncludingSelf(
-        CommandContext<CommandSourceStack> context,
+    private java.util.concurrent.CompletableFuture<Suggestions> suggestTargets(
+        MinecraftServer server,
+        CommandContext<? extends SuggestionContext> context,
         SuggestionsBuilder builder
     ) {
         List<String> names = new ArrayList<>();
-        if (context.getSource().getPlayer() != null) {
-            names.add("self");
-        }
-        for (ServerPlayer player : context.getSource().getServer().getPlayerList().getPlayers()) {
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             characterName(player)
                 .map(StringArgumentType::escapeIfRequired)
                 .ifPresent(name -> addUnique(names, name));
         }
-        return SharedSuggestionProvider.suggest(names, builder);
+        return SuggestionContext.suggest(names, builder);
+    }
+
+    private java.util.concurrent.CompletableFuture<Suggestions> suggestTargetsIncludingSelf(
+        MinecraftServer server,
+        CommandContext<? extends SuggestionContext> context,
+        SuggestionsBuilder builder
+    ) {
+        List<String> names = new ArrayList<>();
+        if (context.getSource().entity() instanceof ServerPlayer) {
+            names.add("self");
+        }
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            characterName(player)
+                .map(StringArgumentType::escapeIfRequired)
+                .ifPresent(name -> addUnique(names, name));
+        }
+        return SuggestionContext.suggest(names, builder);
     }
 
     private static boolean matchesTarget(ServerPlayer player, String targetText) {
@@ -597,7 +605,11 @@ public final class HeadDbCommands {
         return false;
     }
 
-    private java.util.concurrent.CompletableFuture<Suggestions> suggestHeadIds(CommandContext<CommandSourceStack> context, SuggestionsBuilder builder) {
+    private java.util.concurrent.CompletableFuture<Suggestions> suggestHeadIds(
+        MinecraftServer server,
+        CommandContext<? extends SuggestionContext> context,
+        SuggestionsBuilder builder
+    ) {
         if (!databaseService.status().available()) {
             return Suggestions.empty();
         }
@@ -611,7 +623,7 @@ public final class HeadDbCommands {
         List<String> ids = databaseService.database().search(query).heads().stream()
             .map(head -> head.id().display())
             .toList();
-        return SharedSuggestionProvider.suggest(ids, builder);
+        return SuggestionContext.suggest(ids, builder);
     }
 
     private static Component headLine(Head head) {

@@ -363,7 +363,7 @@ final class HeadDbGuiService {
         }
 
         private void fillBorder() {
-            ItemStack filler = named(Items.BLACK_STAINED_GLASS_PANE, Component.literal(" ").withStyle(ChatFormatting.DARK_GRAY));
+            ItemStack filler = named(Items.STAINED_GLASS_PANE.black(), Component.literal(" ").withStyle(ChatFormatting.DARK_GRAY));
             for (int slot = 0; slot < MENU_SIZE; slot++) {
                 int row = slot / COLUMNS;
                 int column = slot % COLUMNS;
