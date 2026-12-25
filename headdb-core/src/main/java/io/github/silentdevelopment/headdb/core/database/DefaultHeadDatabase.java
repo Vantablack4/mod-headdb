@@ -42,7 +42,14 @@ public final class DefaultHeadDatabase implements HeadDatabase {
 
     public void markLoading(@NotNull DatabaseSource source) {
         Objects.requireNonNull(source, "source");
-        this.status.set(DatabaseStatus.loading(source));
+
+        DatabaseSnapshot current = snapshot.get();
+        if (current == null) {
+            this.status.set(DatabaseStatus.loading(source));
+            return;
+        }
+
+        this.status.set(current.status().reloading(source));
     }
 
     public void markFailed(@NotNull String error) {
