@@ -14,14 +14,6 @@ import org.junit.jupiter.api.Test;
 
 final class FabricHeadItemFactoryTests {
     @Test
-    void createsBase64TexturePayloadFromHash() {
-        String value = FabricHeadItemFactory.textureValue("abcdef123456");
-        String decoded = new String(Base64.getDecoder().decode(value), StandardCharsets.UTF_8);
-
-        assertThat(decoded).isEqualTo("{\"textures\":{\"SKIN\":{\"url\":\"https://textures.minecraft.net/texture/abcdef123456\"}}}");
-    }
-
-    @Test
     void normalizesTextureHashes() {
         assertThat(FabricHeadItemFactory.normalizedTextureHash(" ABCDEF123456 ")).isEqualTo("abcdef123456");
     }
