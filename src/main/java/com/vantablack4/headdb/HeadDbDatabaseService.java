@@ -94,7 +94,11 @@ public final class HeadDbDatabaseService implements AutoCloseable {
                 loadCached();
             }
             if (config.refreshOnStartup()) {
-                refreshBlocking();
+                try {
+                    refreshBlocking();
+                } catch (RuntimeException exception) {
+                    logger.warn("Unable to refresh HeadDB at startup", exception);
+                }
             }
         }, executor);
     }

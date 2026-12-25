@@ -15,6 +15,7 @@ import java.time.Duration;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.Timeout;
 
 final class JdkRemoteHttpClientTest {
 
@@ -28,6 +29,11 @@ final class JdkRemoteHttpClientTest {
         server.createContext("/bytes", exchange -> respond(exchange, 200, new byte[] {1, 2, 3, 4}));
         server.createContext("/not-found", exchange -> respond(exchange, 404, "not found".getBytes(StandardCharsets.UTF_8)));
         server.createContext("/large", exchange -> respond(exchange, 200, "larger-than-limit".getBytes(StandardCharsets.UTF_8)));
+        server.createContext("/stalled", exchange -> {
+            exchange.sendResponseHeaders(200, 4);
+            exchange.getResponseBody().write(1);
+            exchange.getResponseBody().flush();
+        });
         server.start();
 
         baseUri = URI.create("http://127.0.0.1:" + server.getAddress().getPort() + "/");
@@ -72,6 +78,14 @@ final class JdkRemoteHttpClientTest {
         JdkRemoteHttpClient client = client(5);
 
         assertThrows(IOException.class, () -> client.getBytes(uri("large")));
+    }
+
+    @Test
+    @Timeout(value = 10, threadMode = Timeout.ThreadMode.SEPARATE_THREAD)
+    void givesUpOnAStalledBody() {
+        JdkRemoteHttpClient client = new JdkRemoteHttpClient(HttpClient.newHttpClient(), Duration.ofMillis(200), 1024);
+
+        assertThrows(IOException.class, () -> client.getBytes(uri("stalled")));
     }
 
     @Test
