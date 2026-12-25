@@ -1,6 +1,7 @@
 package io.github.silentdevelopment.headdb.core.database;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.silentdevelopment.headdb.core.database.revocation.HeadRevocation;
@@ -192,7 +193,18 @@ final class DefaultHeadDatabaseTest {
         database.markLoading(DatabaseSource.REMOTE);
 
         assertEquals(DatabaseState.LOADING, database.status().state());
+        assertTrue(database.status().available());
+        assertEquals(database.stats(), database.status().stats());
         assertEquals("Cute Cat", database.findById(HeadId.remote(1)).orElseThrow().name());
+    }
+
+    @Test
+    void firstLoadIsNotAvailableYet() {
+        DefaultHeadDatabase database = new DefaultHeadDatabase();
+
+        database.markLoading(DatabaseSource.REMOTE);
+
+        assertFalse(database.status().available());
     }
 
     private static DefaultHeadDatabase database() {

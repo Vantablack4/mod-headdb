@@ -90,6 +90,19 @@ public final class HeadDbCommandGameTests {
         helper.succeed();
     }
 
+    /** The network code refuses a player name over 16 characters and throws out whoever is sent such a head. */
+    @GameTest
+    public void aPlayerHeadWithATooLongNameIsNotGiven(GameTestHelper helper) {
+        ServerPlayer staff = staff(helper, "Uzun Adlı");
+        Tree commands = new Tree();
+        commands.run(staff, "agiveplayerhead 069a79f444e94726a5befca90e38aaf5 self 1");
+        helper.assertTrue(staff.getInventory().isEmpty(), "received " + staff.getInventory().getItem(0));
+        helper.assertValueEqual(commands.run(staff, "agiveplayerhead abcdefghijklmnop self 1"), 1, "a name of 16 characters");
+        commands.close();
+        leave(helper, staff);
+        helper.succeed();
+    }
+
     /** A full inventory drops the head at the player's feet once: not twice, not never. */
     @GameTest
     public void aFullInventoryDropsTheHead(GameTestHelper helper) {

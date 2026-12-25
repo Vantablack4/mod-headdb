@@ -1,8 +1,6 @@
 package io.github.silentdevelopment.headdb.core.remote.http;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
-import java.io.InputStream;
 import java.net.URI;
 import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
@@ -10,11 +8,15 @@ import java.net.http.HttpResponse;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.Objects;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import org.jetbrains.annotations.NotNull;
 
 public final class JdkRemoteHttpClient implements RemoteHttpClient {
 
-    private static final int BUFFER_SIZE = 8192;
+    private static final int DOWNLOAD_TIMEOUTS = 10;
     private static final int DEFAULT_MAX_RESPONSE_BYTES = 64 * 1024 * 1024;
 
     private final HttpClient client;
@@ -54,37 +56,24 @@ public final class JdkRemoteHttpClient implements RemoteHttpClient {
         }
 
         HttpRequest request = HttpRequest.newBuilder(uri).GET().timeout(timeout).header("Accept", "*/*").build();
-        HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
+        CompletableFuture<HttpResponse<byte[]>> download = client.sendAsync(request, HttpResponse.BodyHandlers.limiting(HttpResponse.BodyHandlers.ofByteArray(), maxResponseBytes));
+        HttpResponse<byte[]> response;
+        try {
+            // The request timeout ends when the headers arrive; this one covers the body too.
+            response = download.get(timeout.multipliedBy(DOWNLOAD_TIMEOUTS).toMillis(), TimeUnit.MILLISECONDS);
+        } catch (ExecutionException exception) {
+            throw new IOException("HTTP request failed for " + uri + ": " + exception.getCause(), exception.getCause());
+        } catch (TimeoutException exception) {
+            throw new IOException("HTTP download took too long for " + uri, exception);
+        } finally {
+            download.cancel(true);
+        }
 
         int status = response.statusCode();
         if (status < 200 || status >= 300) {
             throw new IOException("HTTP request failed with status " + status + " for " + uri);
         }
 
-        return readLimited(response.body(), uri);
+        return response.body();
     }
-
-    private byte @NotNull [] readLimited(@NotNull InputStream input, @NotNull URI uri) throws IOException {
-        Objects.requireNonNull(input, "input");
-
-        try (InputStream stream = input; ByteArrayOutputStream output = new ByteArrayOutputStream()) {
-            byte[] buffer = new byte[BUFFER_SIZE];
-
-            while (true) {
-                int read = stream.read(buffer);
-                if (read == -1) {
-                    break;
-                }
-
-                if (output.size() + read > maxResponseBytes) {
-                    throw new IOException("HTTP response exceeds maximum size of " + maxResponseBytes + " bytes for " + uri);
-                }
-
-                output.write(buffer, 0, read);
-            }
-
-            return output.toByteArray();
-        }
-    }
-
 }

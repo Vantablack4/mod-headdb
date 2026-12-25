@@ -63,7 +63,13 @@ public record DatabaseStatus(@NotNull DatabaseState state, @NotNull DatabaseSour
         return new DatabaseStatus(state, source, stats, loadedAt, manifestId, artifactId, error);
     }
 
+    public @NotNull DatabaseStatus reloading(@NotNull DatabaseSource source) {
+        Objects.requireNonNull(source, "source");
+        return new DatabaseStatus(DatabaseState.LOADING, source, stats, loadedAt, manifestId, artifactId, null);
+    }
+
+    /** Whether there are heads to serve; a loaded catalog keeps serving while a new one is loading. */
     public boolean available() {
-        return state == DatabaseState.LOADED;
+        return loadedAt != null;
     }
 }

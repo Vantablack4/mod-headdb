@@ -5,12 +5,17 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import com.mojang.serialization.Dynamic;
+import io.github.silentdevelopment.headdb.model.Head;
+import io.github.silentdevelopment.headdb.model.HeadId;
+import io.github.silentdevelopment.headdb.model.HeadTexture;
 import io.netty.buffer.Unpooled;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.SharedConstants;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -66,6 +71,16 @@ public final class SavedHeadsGameTests {
             ItemStack received = ItemStack.STREAM_CODEC.decode(wire);
             helper.assertTrue(ItemStack.matches(received, stack), "sent " + TestHeads.text(level, stack) + ", received " + TestHeads.text(level, received));
         }
+        helper.succeed();
+    }
+
+    /** The order of a set changes with every start; the lore must not, or equal heads do not pile up. */
+    @GameTest
+    public void theLoreNamesTheTagsInOrder(GameTestHelper helper) {
+        Head head = new Head(HeadId.remote(1), "Helm", new HeadTexture("abcdef123456"), "humans",
+            Set.of("medieval", "helmet", "armor", "knight", "steel", "war"), Set.of());
+        var lines = new FabricHeadItemFactory().remoteHead(head, 1).get(DataComponents.LORE).lines();
+        helper.assertValueEqual(lines.getLast().getString(), "Tags: armor, helmet, knight, medieval, steel, war", "tags in the lore");
         helper.succeed();
     }
 

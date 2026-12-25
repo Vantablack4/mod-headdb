@@ -6,6 +6,7 @@ import java.util.Base64;
 import java.util.List;
 import java.util.Locale;
 import java.util.Objects;
+import java.util.TreeSet;
 import java.util.UUID;
 
 import com.google.common.collect.LinkedHashMultimap;
@@ -17,6 +18,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
+import net.minecraft.util.StringUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.component.CustomData;
@@ -49,6 +51,9 @@ public final class FabricHeadItemFactory {
         try {
             profile = ResolvableProfile.createUnresolved(UUID.fromString(value));
         } catch (IllegalArgumentException ignored) {
+            if (!StringUtil.isValidPlayerName(value)) {
+                throw new IllegalArgumentException("Not a player name or UUID: " + value);
+            }
             profile = ResolvableProfile.createUnresolved(value);
         }
 
@@ -105,7 +110,7 @@ public final class FabricHeadItemFactory {
         lines.add(line("ID", head.id().display()));
         lines.add(line("Category", head.category()));
         if (!head.tags().isEmpty()) {
-            lines.add(line("Tags", String.join(", ", head.tags())));
+            lines.add(line("Tags", String.join(", ", new TreeSet<>(head.tags()))));
         }
         return List.copyOf(lines);
     }
