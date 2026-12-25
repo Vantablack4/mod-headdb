@@ -37,6 +37,6 @@ jobs:
         uses: actions/upload-artifact@v6
         with:
           name: mod-headdb-jar
-          path: build/libs/mod-headdb-0.2.9.jar
+          path: build/libs/mod-headdb-0.3.0.jar
           if-no-files-found: error
           retention-days: 30
