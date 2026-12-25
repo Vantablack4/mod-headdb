@@ -71,9 +71,6 @@ public final class FabricHeadItemFactory {
     private static String profileName(Head head) {
         String raw = head.id().source().name().toLowerCase(Locale.ROOT) + "_" + head.id().key();
         String sanitized = raw.replaceAll("[^A-Za-z0-9_]", "_");
-        if (sanitized.isBlank()) {
-            return "HeadDB";
-        }
         if (sanitized.length() > 16) {
             return sanitized.substring(0, 16);
         }
@@ -87,9 +84,6 @@ public final class FabricHeadItemFactory {
 
     static String normalizedTextureHash(String raw) {
         String textureHash = Objects.requireNonNull(raw, "textureHash").trim().toLowerCase(Locale.ROOT);
-        if (textureHash.isEmpty()) {
-            throw new IllegalArgumentException("Head texture hash cannot be empty.");
-        }
         for (int index = 0; index < textureHash.length(); index++) {
             char character = textureHash.charAt(index);
             if ((character >= '0' && character <= '9') || (character >= 'a' && character <= 'f')) {

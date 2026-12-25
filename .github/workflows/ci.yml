@@ -33,8 +33,6 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - run: ./gradlew clean build
 
-      - name: Build release runtime jar
-        run: ./gradlew jar --console=plain --no-daemon
       - name: Upload tested runtime jar
         uses: actions/upload-artifact@v6
         with:
