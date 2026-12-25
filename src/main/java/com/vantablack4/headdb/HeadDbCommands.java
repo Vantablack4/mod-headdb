@@ -620,7 +620,7 @@ public final class HeadDbCommands {
             .direction(text.isBlank() ? SortDirection.ASCENDING : SortDirection.DESCENDING)
             .limit(25)
             .build();
-        List<String> ids = databaseService.database().search(query).heads().stream()
+        List<String> ids = databaseService.database().searchHeads(query).stream()
             .map(head -> head.id().display())
             .toList();
         return SuggestionContext.suggest(ids, builder);

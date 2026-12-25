@@ -33,4 +33,7 @@ public interface HeadDatabase {
 
     @NotNull HeadQueryResult search(@NotNull HeadQuery query);
 
+    /** The heads of {@link #search}, for when it does not matter how many match in total: that is quicker to answer. */
+    @NotNull List<Head> searchHeads(@NotNull HeadQuery query);
+
 }

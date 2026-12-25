@@ -27,16 +27,19 @@ import org.jetbrains.annotations.NotNull;
 public final class DefaultHeadDatabase implements HeadDatabase {
 
     private final AtomicReference<DatabaseSnapshot> snapshot;
+    private final AtomicReference<HeadSearchIndex> index;
     private final AtomicReference<DatabaseStatus> status;
 
     public DefaultHeadDatabase() {
         this.snapshot = new AtomicReference<>();
+        this.index = new AtomicReference<>();
         this.status = new AtomicReference<>(DatabaseStatus.notLoaded());
     }
 
     public DefaultHeadDatabase(@NotNull DatabaseSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
         this.snapshot = new AtomicReference<>(snapshot);
+        this.index = new AtomicReference<>(new HeadSearchIndex(snapshot.heads(), idComparator()));
         this.status = new AtomicReference<>(snapshot.status());
     }
 
@@ -66,6 +69,8 @@ public final class DefaultHeadDatabase implements HeadDatabase {
 
     public void replace(@NotNull DatabaseSnapshot snapshot) {
         Objects.requireNonNull(snapshot, "snapshot");
+        HeadSearchIndex index = new HeadSearchIndex(snapshot.heads(), idComparator());
+        this.index.set(index);
         this.snapshot.set(snapshot);
         this.status.set(snapshot.status());
     }
@@ -182,11 +187,27 @@ public final class DefaultHeadDatabase implements HeadDatabase {
             return new HeadQueryResult(List.of(), 0, query.offset(), query.limit());
         }
 
+        if (HeadSearchIndex.answers(query)) {
+            return index.get().search(query);
+        }
+
         List<Head> matches = filter(current, query).sorted(comparator(query)).toList();
         int from = Math.min(query.offset(), matches.size());
         int to = Math.min(from + query.limit(), matches.size());
 
         return new HeadQueryResult(matches.subList(from, to), matches.size(), query.offset(), query.limit());
+    }
+
+    @Override
+    public @NotNull List<Head> searchHeads(@NotNull HeadQuery query) {
+        Objects.requireNonNull(query, "query");
+
+        HeadSearchIndex current = index.get();
+        if (current == null || !HeadSearchIndex.answers(query)) {
+            return search(query).heads();
+        }
+
+        return current.searchHeads(query);
     }
 
     private @NotNull Stream<Head> filter(@NotNull DatabaseSnapshot snapshot, @NotNull HeadQuery query) {
